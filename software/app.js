@@ -29,7 +29,7 @@ const valHeadlights = document.getElementById("valHeadlights");
 const valSpeedDuty = document.getElementById("valSpeedDuty");
 const logContainer = document.getElementById("logContainer");
 const btnClearLog = document.getElementById("btnClearLog");
-const btnToggleSpeed = document.getElementById("btnToggleSpeed");
+const btnSOS = document.getElementById("btnSOS");
 const btnToggleLights = document.getElementById("btnToggleLights");
 const btnEmergencyStop = document.getElementById("btnEmergencyStop");
 
@@ -158,8 +158,13 @@ function resetConnectionUI() {
 
 // Receive incoming serial telemetry from ESP32
 function handleESP32Telemetry(event) {
-  const value = new TextDecoder().decode(event.target.value);
-  addLog(`ESP32 -> ${value.trim()}`, "rx");
+  const value = new TextDecoder().decode(event.target.value).trim();
+  const type = value.startsWith("ALERT:") || value.startsWith("WARN:") ? "danger" : "rx";
+  addLog(`ESP32 -> ${value}`, type);
+
+  if (value === "ACK:TURN_DONE" || value === "ALERT:OBSTACLE" || value === "ALERT:CLIFF") {
+    updateUIState("CMD:STP");
+  }
 }
 
 // Send command token to ESP32 over BLE
@@ -322,6 +327,10 @@ function parseAndExecuteVoice(rawText, isFinal) {
   else if (/\b(emergency|danger|shut down|kill)\b/.test(targetPhrase)) {
     detectedToken = "CMD:ESTOP";
   }
+  // SOS ALERT
+  else if (/\b(sos|help|bachao)\b/.test(targetPhrase)) {
+    detectedToken = "CMD:SOS";
+  }
   // FORWARD
   else if (/\b(forward|front|straight|go ahead|ahead|aage|chalo)\b/.test(targetPhrase)) {
     detectedToken = "CMD:FWD";
@@ -411,12 +420,8 @@ document.querySelectorAll(".pad-btn").forEach(btn => {
   });
 });
 
-btnToggleSpeed.addEventListener("click", () => {
-  if (currentSpeed === "SLOW") {
-    sendCommand("CMD:SPD_HIGH");
-  } else {
-    sendCommand("CMD:SPD_LOW");
-  }
+btnSOS.addEventListener("click", () => {
+  sendCommand("CMD:SOS");
 });
 
 btnToggleLights.addEventListener("click", () => {
